@@ -16,6 +16,15 @@ export type Lifetime = {
     --- @return An eraser function for the item. Removes it from the lifetime, and then returns the item's destructor function
     AddItem: <T>(destructible: T & Destructible) -> (Eraser, T),
 
+    --- Accepts a generic constructor that takes arguments and constructs the object.
+    --- @return An eraser function for the result
+    --- @return The constructed object
+    New: <T, A...>(constructor: (A...) -> T & Destructible) -> (Eraser, T),
+    --- Accepts a lifetime constructor that takes a lifetime and arguments and constructs the object.
+    --- @return An eraser function for the result
+    --- @return The constructed value
+    For: <T, A...>(constructor: (lifetime: Lifetime, A...) -> T, A...) -> (Eraser, T),
+
     --- @return Whether or not this lifetime may outlive the other
     Outlives: (lifetime: Lifetime) -> boolean,
     --- Creates a new nested lifetime.

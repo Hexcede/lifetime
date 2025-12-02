@@ -142,10 +142,23 @@ local function Lifetime(): (Destructor, Lifetime)
         return erase, lifetime
     end
 
+    local function New<T, A...>(constructor: (A...) -> T & Destructible, ...: A...): (Eraser, T)
+        return AddItem(constructor(...))
+    end
+
+    local function For<T, A...>(constructor: (lifetime: Lifetime, A...) -> T, ...: A...): (Eraser, T)
+        local eraser, lifetime = Inner()
+
+        return eraser, constructor(lifetime, ...)
+    end
+
     self = {
         _MarkOutlives = _MarkOutlives,
 
         AddItem = AddItem,
+
+        New = New,
+        For = For,
 
         Outlives = Outlives,
 
