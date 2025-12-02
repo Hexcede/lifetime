@@ -17,8 +17,14 @@ local function getDestructor(destructible: Destructible): Destructor
     end
 
     if type(destructible) == "function" then
+        local isCleaned = false
+
         -- Create a single use wrapper
         local function destructor()
+            if isCleaned then
+                return
+            end
+
             destructors[destructor] = nil
 
             local destroy = destructible
@@ -33,7 +39,13 @@ local function getDestructor(destructible: Destructible): Destructor
     end
 
     if typeof(destructible) == "Instance" then
+        local isCleaned = false
+
         local function destructor()
+            if isCleaned then
+                return
+            end
+
             destructors[destructor] = nil
 
             destructible:Destroy()
