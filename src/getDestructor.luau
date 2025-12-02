@@ -56,6 +56,43 @@ local function getDestructor(destructible: Destructible): Destructor
         return destructor
     end
 
+    if typeof(destructible) == "RBXScriptConnection" then
+        local isCleaned = false
+
+        local function destructor()
+            if isCleaned then
+                return
+            end
+
+            destructors[destructor] = nil
+
+            destructible:Disconnect()
+        end
+
+        destructors[destructor] = destructor
+
+        return destructor
+    end
+
+    if type(destructible) == "table" then
+        local isCleaned = false
+
+        local function destructor()
+            if isCleaned then
+                return
+            end
+
+            destructors[destructor] = nil
+
+            isCleaned = true
+            destructible:Destroy()
+        end
+
+        destructors[destructor] = destructor
+
+        return destructor
+    end
+
     return destructible
 end
 

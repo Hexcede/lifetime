@@ -4,6 +4,8 @@ export type Destructor = () -> ()
 export type Destructible =
     | Destructor
     | Instance
+    | RBXScriptConnection
+    | { Destroy: (self: any) -> () }
 
 --- A function which erases an associated item from a lifetime, and returns a destructor function.
 --- @return A destructor function for the item which cleans it up
