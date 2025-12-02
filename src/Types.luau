@@ -27,6 +27,10 @@ export type Lifetime = {
 }
 
 export type _Lifetime = Lifetime & {
+    --- @private
+    --- Marks that this lifetime outlives the given lifetime.
+    --- @return An eraser for the tag
+    _MarkOutlives: (lifetime: Lifetime) -> Eraser,
 }
 
 return nil
