@@ -1,0 +1,7 @@
+[package]
+name = "hexcede/lifetime"
+version = "0.1.0-dev0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[dependencies]
