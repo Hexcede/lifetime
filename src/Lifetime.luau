@@ -2,10 +2,8 @@
 --!optimize 2
 local Types = require(script.Parent.Types)
 
-type Destructor = Types.Destructor
-
 type Destructible = Types.Destructible
-type Eraser = Types.Eraser
+type Destructor = Types.Destructor
 
 type Lifetime = Types.Lifetime
 type _Lifetime = Types._Lifetime
@@ -66,7 +64,7 @@ local function Lifetime(): (Destructor, Lifetime)
         return false
     end
 
-    local function _MarkOutlives(lifetime: Lifetime): Eraser
+    local function _MarkOutlives(lifetime: Lifetime): Destructor
         outlives[lifetime] = true
 
         return (lifetime.AddItem(function()
@@ -78,7 +76,7 @@ local function Lifetime(): (Destructor, Lifetime)
         end))
     end
 
-    local function AddItem<T>(destructible: T & Destructible): (Eraser, T)
+    local function AddItem<T>(destructible: T & Destructible): (Destructor, T)
         local destructor = getDestructor(destructible)
 
         -- If there's a lifetime associated with this destructor, make sure that it doesn't already outlive this lifetime
@@ -88,21 +86,21 @@ local function Lifetime(): (Destructor, Lifetime)
             error("A Lifetime cannot outlive its parent")
         end
 
-        local eraseOutlives = lifetime and _MarkOutlives(lifetime)
+        local destroyOutlives = lifetime and _MarkOutlives(lifetime)
 
         destructors[destructible] = destructor
 
-        local function erase()
-            if eraseOutlives then
-                eraseOutlives()()
+        local function destroy()
+            if destroyOutlives then
+                destroyOutlives()
             end
 
             destructors[destructible] = nil
 
-            return destructor
+            destructor()
         end
 
-        return erase, destructible
+        return destroy, destructible
     end
 
     local function Outer(destructor: Destructor, parent: Lifetime): Destructor
@@ -112,44 +110,39 @@ local function Lifetime(): (Destructor, Lifetime)
             error("A Lifetime cannot outlive its parent")
         end
 
-        local eraseLifetime = parent.AddItem(ownDestructor)
-        local eraseOutlives = (parent :: _Lifetime)._MarkOutlives(parent)
+        local destroyLifetime = parent.AddItem(ownDestructor)
+        local destroyOutlives = (parent :: _Lifetime)._MarkOutlives(parent)
 
-        local function cleanup()
-            -- Remove outlives tag completely
-            eraseOutlives()()
-
-            -- Remove the lifetime from the target, but don't clean it up
-            eraseLifetime()
+        local function destroy()
+            destroyOutlives()
+            destroyLifetime()
         end
 
-        return cleanup
+        return destroy
     end
 
-    local function Inner(): (Eraser, Lifetime)
-        local cleanup, lifetime = Lifetime()
+    local function Inner(): (Destructor, Lifetime)
+        local destroyInner, lifetime = Lifetime()
 
-        local eraseLifetime = AddItem(cleanup)
-        local eraseOutlives = _MarkOutlives(lifetime)
+        local destroyLifetime = AddItem(destroyInner)
+        local destroyOutlives = _MarkOutlives(lifetime)
 
-        local function erase()
-            -- Remove outlives tag completely
-            eraseOutlives()()
-
-            return eraseLifetime()
+        local function destroy()
+            destroyOutlives()
+            destroyLifetime()
         end
 
-        return erase, lifetime
+        return destroy, lifetime
     end
 
-    local function New<T, A...>(constructor: (A...) -> T & Destructible, ...: A...): (Eraser, T)
+    local function New<T, A...>(constructor: (A...) -> T & Destructible, ...: A...): (Destructor, T)
         return AddItem(constructor(...))
     end
 
-    local function For<T, A...>(constructor: (lifetime: Lifetime, A...) -> T, ...: A...): (Eraser, T)
-        local eraser, lifetime = Inner()
+    local function For<T, A...>(constructor: (lifetime: Lifetime, A...) -> T, ...: A...): (Destructor, T)
+        local destructor, lifetime = Inner()
 
-        return eraser, constructor(lifetime, ...)
+        return destructor, constructor(lifetime, ...)
     end
 
     self = {
