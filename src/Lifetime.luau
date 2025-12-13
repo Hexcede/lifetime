@@ -23,6 +23,11 @@ local function Lifetime(): (Destructor, Lifetime)
     local self: _Lifetime
 
     local function Destroy()
+        -- If the lifetime is already destroyed, silently return
+        if not self then
+            return
+        end
+
         -- Get rid of destructor metadata
         lifetimesByDestructor[Destroy] = nil
         lifetimeDestructors[self] = nil
@@ -35,6 +40,9 @@ local function Lifetime(): (Destructor, Lifetime)
         local oldCleanups = destructors
         destructors = nil :: never
 
+        -- Remove self reference
+        self = nil :: never
+
         -- Destroy everything
         for _destructible, destructor in oldCleanups do
             destructor()
@@ -44,6 +52,8 @@ local function Lifetime(): (Destructor, Lifetime)
     local ownDestructor = getDestructor(Destroy)
 
     local function Outlives(lifetime: Lifetime): boolean
+        assert(self, "The lifetime is destroyed")
+
         -- TODO: Implement a faster lookup
 
         if outlives[lifetime] then
@@ -77,6 +87,8 @@ local function Lifetime(): (Destructor, Lifetime)
     end
 
     local function AddItem<T>(destructible: T & Destructible): (Destructor, T)
+        assert(self, "The lifetime is destroyed")
+
         local destructor = getDestructor(destructible)
 
         -- If there's a lifetime associated with this destructor, make sure that it doesn't already outlive this lifetime
@@ -95,7 +107,9 @@ local function Lifetime(): (Destructor, Lifetime)
                 destroyOutlives()
             end
 
-            destructors[destructible] = nil
+            if destructors then
+                destructors[destructible] = nil
+            end
 
             destructor()
         end
@@ -104,6 +118,7 @@ local function Lifetime(): (Destructor, Lifetime)
     end
 
     local function Outer(destructor: Destructor, parent: Lifetime): Destructor
+        assert(self, "The lifetime is destroyed")
         assert(destructor == ownDestructor, "The destructor doesn't belong to this lifetime")
 
         if Outlives(parent) then
@@ -122,6 +137,8 @@ local function Lifetime(): (Destructor, Lifetime)
     end
 
     local function Inner(): (Destructor, Lifetime)
+        assert(self, "The lifetime is destroyed")
+
         local destroyInner, lifetime = Lifetime()
 
         local destroyLifetime = AddItem(destroyInner)
